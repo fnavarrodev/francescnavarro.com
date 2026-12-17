@@ -81,33 +81,36 @@ const GLYPHS: Record<string, string[]> = Object.fromEntries(
 // ---------------------------------------------------------------------------
 type Sprite = string[];
 
+// Chunky round critter with a big eye and an alligator jaw. D is shading.
 const CHOMPER_CLOSED: Sprite = [
-  '..PPPPPPPP..',
-  '.PPPPPPPPPP.',
-  'PPPPPPPWWPPP',
-  'PPPPPPPWKPPP',
-  'PPPPPPPPPPPP',
-  'PPPPPPPPPPPP',
-  'PPPPPPPPPPPP',
-  'PPPPPPPPPPPP',
-  'PPPPPPPPPPPP',
-  '.PPPPPPPPPP.',
+  '....PPPPPP....',
+  '..PPPPPPPPPP..',
+  '.PPPPPPPWWWPP.',
+  '.PPPPPPPWKKPP.',
+  'PPPPPPPPWKKPPP',
+  'PPPPPPPPPPPPPP',
+  'PPPPPPPPPPPPPP',
+  'DPPPPPPRRRRRRP',
+  'DPPPPPPPPPPPPP',
+  '.DDPPPPPPPPPP.',
+  '..DDDPPPPPPP..',
 ];
 const CHOMPER_OPEN: Sprite = [
-  '..PPPPPPPP..',
-  '.PPPPPPPPPP.',
-  'PPPPPPPWWPPP',
-  'PPPPPPPWKPPP',
-  'PPPPPPPPPPPP',
-  'PPPPPPW.W.W.',
-  'PPPPPR......',
-  'PPPPPR......',
-  'PPPPPPW.W.W.',
-  '.PPPPPPPPPP.',
+  '....PPPPPP....',
+  '..PPPPPPPPPP..',
+  '.PPPPPPPWWWPP.',
+  '.PPPPPPPWKKPP.',
+  'PPPPPPPPWKKPPP',
+  'PPPPPPPPPPPPPP',
+  'PPPPPPPWPWPWPW',
+  'DPPPPPRRRRRRR.',
+  'DPPPPPRRRRRRR.',
+  '.DDPPPPWPWPWPW',
+  '..DDDPPPPPPP..',
 ];
 const CHOMPER_FEET: Sprite[] = [
-  ['..PP....PP..', '..PP....PP..'],
-  ['...PP..PP...', '...PP..PP...'],
+  ['...PP....PP...', '..PPP...PPP...'],
+  ['....PP..PP....', '...PPP.PPP....'],
 ];
 
 const SAUCER: Sprite = [
@@ -143,23 +146,28 @@ const CRITTER: Sprite[] = [
   ],
 ];
 
-// Wispy ghost with a curling tail. M is the mouth.
-const GHOST: Sprite = [
-  '...BBBB...',
-  '..BBBBBB..',
-  '.BBBBBBBB.',
-  'BBKKBBKKBB',
-  'BBKKBBKKBB',
-  'BBBBBBBBBB',
-  'BBBBMMBBBB',
-  '.BBBMMBBBB',
-  '..BBBBBBB.',
-  '...BBBBB..',
-  '....BBBB..',
-  '.....BBB..',
-  '......BB..',
-  '.......B..',
+// Wispy ghost body with a swishing tail (2 frames). D is shading.
+const GHOST_HEAD = [
+  '....BBBB....',
+  '..BBBBBBBB..',
+  '.BBBBBBBBBB.',
+  'BBBBBBBBBBBB',
+  'BBBBBBBBBBBB',
+  'BBBBBBBBBBBB',
+  'BBBBBBBBBBBB',
+  'BBBBBBBBBBBB',
+  'DBBBBBBBBBBD',
 ];
+const GHOST: Sprite[] = [
+  [...GHOST_HEAD, '.DBBBBBBBBD.', '..DBBBBBBD..', '....DBBBD...', '.....DBBD...', '......DDD...'],
+  [...GHOST_HEAD, '.DBBBBBBBBD.', '..DBBBBBBD..', '...DBBBD....', '...DBBD.....', '...DDD......'],
+];
+// Faces drawn over the body. M is the mouth (turns green before vomiting).
+const GHOST_FACES: Record<string, Sprite> = {
+  grump: ['', '', '', '..KK....KK..', '...KK..KK...', '..WK....WK..', '..KK....KK..', '....MMMM....', '...M....M...'],
+  cyclops: ['', '', '', '....KKKK....', '...KWWWWK...', '...KWKKWK...', '...KWWWWK...', '....KKKK....', '....MMMM....'],
+  grin: ['', '', '', '', '..KK....KK..', '..KW....KW..', '............', '..M......M..', '...MMMMMM...'],
+};
 
 const BOLT: Sprite[] = [
   ['Y.', '.Y', 'Y.', '.Y', 'W.'],
@@ -192,7 +200,7 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 function drawSprite(s: Sprite, map: Record<string, string>, x: number, y: number, flip = false) {
-  const w = s[0].length;
+  const w = Math.max(...s.map((r) => r.length));
   x = Math.round(x);
   y = Math.round(y);
   for (let r = 0; r < s.length; r++) {
@@ -322,12 +330,18 @@ let particles: Particle[] = [];
 let bolts: Bolt[] = [];
 let popups: Popup[] = [];
 
-interface Ghost { x: number; y: number; phase: number; cd: number; retch: number }
-const GHOST_SPEED = 16;
+interface Ghost {
+  x: number; y: number; phase: number; cd: number; retch: number;
+  face: keyof typeof GHOST_FACES; color: string; speed: number; reach: number; rest: [number, number];
+}
 const RETCH_TIME = 0.7; // green warning before the vomit, so players can dodge
 const ghosts: Ghost[] = [
-  { x: 10, y: 120, phase: 0, cd: 3, retch: 0 },
-  { x: W - 20, y: 160, phase: 3, cd: 5, retch: 0 },
+  // Grump: fastest chaser.
+  { x: 10, y: 120, phase: 0, cd: 3, retch: 0, face: 'grump', color: C.purple, speed: 22, reach: 80, rest: [3, 5] },
+  // Cyclops: vomits most often.
+  { x: W - 22, y: 160, phase: 3, cd: 4, retch: 0, face: 'cyclops', color: C.white, speed: 14, reach: 90, rest: [1.8, 3] },
+  // Grinner: slow, long reach.
+  { x: W / 2, y: 200, phase: 5, cd: 5, retch: 0, face: 'grin', color: C.blue, speed: 10, reach: 120, rest: [3, 4.5] },
 ];
 let goo: Particle[] = [];
 let round = 1;
@@ -499,8 +513,8 @@ canvas.addEventListener('pointercancel', endPointer);
 // ---------------------------------------------------------------------------
 // Update
 // ---------------------------------------------------------------------------
-const CHOMPER_W = 12;
-const CHOMPER_H = 12;
+const CHOMPER_W = 14;
+const CHOMPER_H = 13;
 const CHOMPER_SPEED = 72;
 
 function nearestBrick(): Brick | null {
@@ -674,14 +688,14 @@ function updateGhosts(dt: number) {
   const cy = chomper.y + 6;
   for (const g of ghosts) {
     // Drift slowly towards the chomper, bobbing.
-    const dx = cx - (g.x + 5);
+    const dx = cx - (g.x + 6);
     const dy = cy - (g.y + 7);
     const d = Math.hypot(dx, dy) || 1;
     if (g.retch <= 0) {
-      g.x += (dx / d) * GHOST_SPEED * dt;
-      g.y += (dy / d) * GHOST_SPEED * dt + Math.sin(time * 2 + g.phase) * 8 * dt;
+      g.x += (dx / d) * g.speed * dt;
+      g.y += (dy / d) * g.speed * dt + Math.sin(time * 2 + g.phase) * 8 * dt;
     }
-    g.x = clamp(g.x, 0, W - 10);
+    g.x = clamp(g.x, 0, W - 12);
     g.y = clamp(g.y, HUD_H + 20, H - 28);
 
     if (state !== 'playing' || chomper.dead) continue;
@@ -692,12 +706,12 @@ function updateGhosts(dt: number) {
         for (let i = 0; i < 14; i++) {
           const s = rand(45, 80);
           const a = Math.atan2(dy, dx) + rand(-0.45, 0.45);
-          goo.push({ x: g.x + 5, y: g.y + 7, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 15, life: rand(1, 1.6), color: i % 3 ? C.lgreen : C.green });
+          goo.push({ x: g.x + 6, y: g.y + 8, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 15, life: rand(1, 1.6), color: i % 3 ? C.lgreen : C.green });
         }
-        g.cd = rand(2.5, 4.5);
+        g.cd = rand(...g.rest);
         sfx.vomit();
       }
-    } else if ((g.cd -= dt) <= 0 && d < 90) {
+    } else if ((g.cd -= dt) <= 0 && d < g.reach) {
       g.retch = RETCH_TIME;
     }
   }
@@ -866,8 +880,12 @@ function draw() {
 
   for (const g of ghosts) {
     const retching = g.retch > 0;
-    const body = retching && Math.floor(time * 12) % 2 === 0 ? C.lgreen : C.white;
-    drawSprite(GHOST, { B: body, K: C.black, M: retching ? C.green : C.black }, g.x, g.y, g.x + 5 > chomper.x + 6);
+    const body = retching && Math.floor(time * 12) % 2 === 0 ? C.lgreen : g.color;
+    const shade = g.color === C.white ? C.lgray : C.dblue;
+    const flip = g.x + 6 > chomper.x + 7;
+    const frame = GHOST[Math.floor(time * 4 + g.phase) % 2];
+    drawSprite(frame, { B: body, D: shade }, g.x, g.y, flip);
+    drawSprite(GHOST_FACES[g.face], { K: C.black, W: C.white, M: retching ? C.green : C.black }, g.x, g.y, flip);
   }
   for (const p of goo) {
     ctx.fillStyle = p.color;
@@ -879,11 +897,11 @@ function draw() {
   if (!chomper.dead && (!stunned || Math.floor(time * 10) % 2 === 0)) {
     const open = chomper.moving && !stunned && Math.floor(chomper.anim * 8) % 2 === 0;
     const body = stunned ? C.lgray : C.pink;
-    const map = { P: body, W: C.white, K: C.black, R: C.dred };
+    const map = { P: body, D: stunned ? C.gray : C.magenta, W: C.white, K: C.black, R: C.dred };
     const flip = chomper.dir < 0;
     drawSprite(open ? CHOMPER_OPEN : CHOMPER_CLOSED, map, chomper.x, chomper.y, flip);
     const feet = CHOMPER_FEET[chomper.moving ? Math.floor(chomper.anim * 8) % 2 : 0];
-    drawSprite(feet, map, chomper.x, chomper.y + 10, flip);
+    drawSprite(feet, map, chomper.x, chomper.y + 11, flip);
   }
 
   for (const p of popups) drawText(p.text, p.x, p.y, p.color);
