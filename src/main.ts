@@ -169,6 +169,23 @@ const GHOST_FACES: Record<string, Sprite> = {
   grin: ['', '', '', '', '..KK....KK..', '..KW....KW..', '............', '..M......M..', '...MMMMMM...'],
 };
 
+// Big corn ball power-up. O is a kernel.
+const CORN: Sprite = [
+  '....YYYY....',
+  '..YYOYYOYY..',
+  '.YWWYYYYOYY.',
+  '.YWYYOYYYYY.',
+  'YYYYYYYOYYOY',
+  'YOYYOYYYYYYY',
+  'YYYYYYOYYOYY',
+  'YYOYYYYYYYYY',
+  '.YYYYOYYOYY.',
+  '.YYOYYYYYYY.',
+  '..YYYYOYYY..',
+  '....YYYY....',
+];
+const POWER_TIME = 40;
+
 const BOLT: Sprite[] = [
   ['Y.', '.Y', 'Y.', '.Y', 'W.'],
   ['.Y', 'Y.', '.Y', 'Y.', '.W'],
@@ -344,6 +361,7 @@ const ghosts: Ghost[] = [
   { x: W / 2, y: 200, phase: 5, cd: 5, retch: 0, face: 'grin', color: C.blue, speed: 6, reach: 90, rest: [6, 9] },
 ];
 let goo: Particle[] = [];
+let corn: { x: number; y: number }[] = [];
 let round = 1;
 let roundTime = 0;
 let landedAt = 0;
@@ -363,6 +381,7 @@ const chomper = {
   anim: 0,
   stunned: 0,
   dead: false,
+  power: 0, // seconds of invincibility left
   ai: true,
   idle: 99,
   target: null as Brick | null,
@@ -439,6 +458,9 @@ function startRound() {
   chomper.dead = false;
   chomper.stunned = 0;
   goo = [];
+  chomper.power = 0;
+  const cornTop = nameTop() + NAME_HEIGHT + 16;
+  corn = [0, 1].map(() => ({ x: rand(16, W - 28), y: rand(cornTop, Math.max(cornTop, H - 44)) }));
   buildName();
 }
 
@@ -539,6 +561,7 @@ function updateChomper(dt: number) {
   if (chomper.y === 0) chomper.y = maxY - 10;
 
   chomper.idle += dt;
+  chomper.power = Math.max(0, chomper.power - dt);
   if (chomper.idle > 4 && !pointer && keys.size === 0) chomper.ai = true;
 
   let dx = 0;
@@ -607,6 +630,18 @@ function updateChomper(dt: number) {
     }
   }
 
+  // Corn balls make the chomper invincible.
+  for (const c of corn) {
+    if (c.x + 11 > x0 && c.x + 1 < x1 && c.y + 11 > y0 && c.y + 1 < y1) {
+      explode(c.x + 6, c.y + 6, C.yellow, 14, 55);
+      c.y = -99; // eaten; filtered below
+      chomper.power = POWER_TIME;
+      popup(chomper.x - 8, chomper.y - 8, 'POWER!', C.yellow);
+      sfx.gulp();
+    }
+  }
+  corn = corn.filter((c) => c.y > 0);
+
   // Gobble wandering critters for a bonus.
   for (const cr of critters) {
     if (cr.dead > 0) continue;
@@ -667,6 +702,7 @@ function updateBolts(dt: number) {
     if (
       !hit &&
       chomper.stunned <= 0 &&
+      chomper.power <= 0 &&
       bolt.x + 1 >= chomper.x + 1 &&
       bolt.x <= chomper.x + CHOMPER_W - 1 &&
       bolt.y + 5 >= chomper.y &&
@@ -724,6 +760,7 @@ function updateGhosts(dt: number) {
     if (
       !chomper.dead &&
       !chomper.ai && // the demo chomper is immune, so visitors see the name get eaten
+      chomper.power <= 0 &&
       state === 'playing' &&
       p.x >= chomper.x + 1 && p.x <= chomper.x + CHOMPER_W - 1 &&
       p.y >= chomper.y && p.y <= chomper.y + CHOMPER_H
@@ -878,6 +915,10 @@ function draw() {
     );
   }
 
+  for (const c of corn) {
+    drawSprite(CORN, { Y: C.yellow, O: C.orange, W: C.white }, c.x, c.y + Math.round(Math.sin(time * 3 + c.x) * 1.5));
+  }
+
   for (const g of ghosts) {
     const retching = g.retch > 0;
     const body = retching && Math.floor(time * 12) % 2 === 0 ? C.lgreen : g.color;
@@ -896,7 +937,10 @@ function draw() {
   const stunned = chomper.stunned > 0;
   if (!chomper.dead && (!stunned || Math.floor(time * 10) % 2 === 0)) {
     const open = chomper.moving && !stunned && Math.floor(chomper.anim * 8) % 2 === 0;
-    const body = stunned ? C.lgray : C.pink;
+    // Powered: flash yellow, slower in the last 3 seconds as a warning.
+    const flashRate = chomper.power > 3 ? 10 : 4;
+    const powered = chomper.power > 0 && Math.floor(time * flashRate) % 2 === 0;
+    const body = stunned ? C.lgray : powered ? C.yellow : C.pink;
     const map = { P: body, D: stunned ? C.gray : C.magenta, W: C.white, K: C.black, R: C.dred };
     const flip = chomper.dir < 0;
     drawSprite(open ? CHOMPER_OPEN : CHOMPER_CLOSED, map, chomper.x, chomper.y, flip);
@@ -912,8 +956,12 @@ function draw() {
   drawText(alienLabel, W - 4 - textWidth(alienLabel), 4, C.lgreen);
   drawTextCentered(`${wins.you}-${wins.aliens}`, 4, C.white);
 
-  const hint = chomper.ai ? 'DEMO: ARROWS/WASD/DRAG' : 'EAT THE NAME FIRST!';
-  if (!chomper.ai || Math.floor(time * 2) % 2 === 0) drawText(hint, 4, H - 10, C.lgray);
+  if (chomper.power > 0) {
+    drawText(`INVINCIBLE ${Math.ceil(chomper.power)}`, 4, H - 10, C.yellow);
+  } else {
+    const hint = chomper.ai ? 'DEMO: ARROWS/WASD/DRAG' : 'EAT THE NAME FIRST!';
+    if (!chomper.ai || Math.floor(time * 2) % 2 === 0) drawText(hint, 4, H - 10, C.lgray);
+  }
   const snd = soundOn ? 'SND:ON' : 'SND:OFF';
   drawText(snd, W - 4 - textWidth(snd), H - 10, soundOn ? C.cyan : C.gray);
 
