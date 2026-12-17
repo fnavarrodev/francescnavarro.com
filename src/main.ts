@@ -143,6 +143,24 @@ const CRITTER: Sprite[] = [
   ],
 ];
 
+// Wispy ghost with a curling tail. M is the mouth.
+const GHOST: Sprite = [
+  '...BBBB...',
+  '..BBBBBB..',
+  '.BBBBBBBB.',
+  'BBKKBBKKBB',
+  'BBKKBBKKBB',
+  'BBBBBBBBBB',
+  'BBBBMMBBBB',
+  '.BBBMMBBBB',
+  '..BBBBBBB.',
+  '...BBBBB..',
+  '....BBBB..',
+  '.....BBB..',
+  '......BB..',
+  '.......B..',
+];
+
 const BOLT: Sprite[] = [
   ['Y.', '.Y', 'Y.', '.Y', 'W.'],
   ['.Y', 'Y.', '.Y', 'Y.', '.W'],
@@ -267,6 +285,10 @@ const sfx = {
   shoot: () => tone(1200, 180, 0.12, 'square', 0.02),
   boom: () => noise(0.12, 0.04),
   stun: () => tone(300, 60, 0.35, 'sawtooth', 0.04),
+  vomit: () => {
+    tone(160, 50, 0.4, 'sawtooth', 0.05);
+    noise(0.3, 0.03);
+  },
   gulp: () => {
     tone(400, 900, 0.08);
     setTimeout(() => tone(600, 1300, 0.1), 80);
@@ -299,6 +321,15 @@ let bricks: Brick[] = [];
 let particles: Particle[] = [];
 let bolts: Bolt[] = [];
 let popups: Popup[] = [];
+
+interface Ghost { x: number; y: number; phase: number; cd: number; retch: number }
+const GHOST_SPEED = 16;
+const RETCH_TIME = 0.7; // green warning before the vomit, so players can dodge
+const ghosts: Ghost[] = [
+  { x: 10, y: 120, phase: 0, cd: 3, retch: 0 },
+  { x: W - 20, y: 160, phase: 3, cd: 5, retch: 0 },
+];
+let goo: Particle[] = [];
 let round = 1;
 let roundTime = 0;
 let landedAt = 0;
@@ -317,6 +348,7 @@ const chomper = {
   moving: false,
   anim: 0,
   stunned: 0,
+  dead: false,
   ai: true,
   idle: 99,
   target: null as Brick | null,
@@ -390,6 +422,9 @@ function startRound() {
   state = 'building';
   bolts = [];
   chomper.target = null;
+  chomper.dead = false;
+  chomper.stunned = 0;
+  goo = [];
   buildName();
 }
 
@@ -494,7 +529,9 @@ function updateChomper(dt: number) {
 
   let dx = 0;
   let dy = 0;
-  if (chomper.stunned > 0) {
+  if (chomper.dead) {
+    // no movement
+  } else if (chomper.stunned > 0) {
     chomper.stunned -= dt;
   } else if (keys.size > 0) {
     if (keys.has('arrowleft') || keys.has('a')) dx -= 1;
@@ -537,7 +574,7 @@ function updateChomper(dt: number) {
   chomper.x = clamp(chomper.x, 0, W - CHOMPER_W);
   chomper.y = clamp(chomper.y, minY, maxY);
 
-  if (state !== 'playing' || chomper.stunned > 0) return;
+  if (state !== 'playing' || chomper.stunned > 0 || chomper.dead) return;
 
   // Eat name pixels under the chomper.
   const x0 = chomper.x + 1;
@@ -632,6 +669,61 @@ function updateBolts(dt: number) {
   bolts = bolts.filter((b) => b.y < H);
 }
 
+function updateGhosts(dt: number) {
+  const cx = chomper.x + 6;
+  const cy = chomper.y + 6;
+  for (const g of ghosts) {
+    // Drift slowly towards the chomper, bobbing.
+    const dx = cx - (g.x + 5);
+    const dy = cy - (g.y + 7);
+    const d = Math.hypot(dx, dy) || 1;
+    if (g.retch <= 0) {
+      g.x += (dx / d) * GHOST_SPEED * dt;
+      g.y += (dy / d) * GHOST_SPEED * dt + Math.sin(time * 2 + g.phase) * 8 * dt;
+    }
+    g.x = clamp(g.x, 0, W - 10);
+    g.y = clamp(g.y, HUD_H + 20, H - 28);
+
+    if (state !== 'playing' || chomper.dead) continue;
+    if (g.retch > 0) {
+      g.retch -= dt;
+      if (g.retch <= 0) {
+        // Spew a fan of radioactive goo towards the chomper.
+        for (let i = 0; i < 14; i++) {
+          const s = rand(45, 80);
+          const a = Math.atan2(dy, dx) + rand(-0.45, 0.45);
+          goo.push({ x: g.x + 5, y: g.y + 7, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 15, life: rand(1, 1.6), color: i % 3 ? C.lgreen : C.green });
+        }
+        g.cd = rand(2.5, 4.5);
+        sfx.vomit();
+      }
+    } else if ((g.cd -= dt) <= 0 && d < 90) {
+      g.retch = RETCH_TIME;
+    }
+  }
+
+  for (const p of goo) {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 60 * dt;
+    p.life -= dt;
+    if (
+      !chomper.dead &&
+      !chomper.ai && // the demo chomper is immune, so visitors see the name get eaten
+      state === 'playing' &&
+      p.x >= chomper.x + 1 && p.x <= chomper.x + CHOMPER_W - 1 &&
+      p.y >= chomper.y && p.y <= chomper.y + CHOMPER_H
+    ) {
+      chomper.dead = true;
+      explode(cx, cy, C.pink, 24, 70);
+      explode(cx, cy, C.lgreen, 12, 50);
+      sfx.boom();
+      sfx.stun();
+    }
+  }
+  goo = goo.filter((p) => p.life > 0 && p.y < H);
+}
+
 function updateCritters(dt: number) {
   for (const cr of critters) {
     if (cr.dead > 0) {
@@ -673,6 +765,7 @@ function update(dt: number) {
   updateSaucers(dt);
   updateBolts(dt);
   updateCritters(dt);
+  updateGhosts(dt);
 
   for (const p of particles) {
     p.x += p.vx * dt;
@@ -687,7 +780,14 @@ function update(dt: number) {
   }
   popups = popups.filter((p) => p.life > 0);
 
-  if (state === 'playing' && !bricks.some((b) => b.alive)) {
+  if (state === 'playing' && chomper.dead) {
+    state = 'over';
+    overTimer = 3.2;
+    wins.aliens++;
+    overText = 'NUKED!';
+    overColor = C.lgreen;
+    sfx.fanfare(false);
+  } else if (state === 'playing' && !bricks.some((b) => b.alive)) {
     state = 'over';
     overTimer = 3.2;
     if (score.you > score.aliens) {
@@ -764,9 +864,19 @@ function draw() {
     );
   }
 
+  for (const g of ghosts) {
+    const retching = g.retch > 0;
+    const body = retching && Math.floor(time * 12) % 2 === 0 ? C.lgreen : C.white;
+    drawSprite(GHOST, { B: body, K: C.black, M: retching ? C.green : C.black }, g.x, g.y, g.x + 5 > chomper.x + 6);
+  }
+  for (const p of goo) {
+    ctx.fillStyle = p.color;
+    ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+  }
+
   // Chomper (blinks grey while stunned).
   const stunned = chomper.stunned > 0;
-  if (!stunned || Math.floor(time * 10) % 2 === 0) {
+  if (!chomper.dead && (!stunned || Math.floor(time * 10) % 2 === 0)) {
     const open = chomper.moving && !stunned && Math.floor(chomper.anim * 8) % 2 === 0;
     const body = stunned ? C.lgray : C.pink;
     const map = { P: body, W: C.white, K: C.black, R: C.dred };
