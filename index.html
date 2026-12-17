@@ -2,12 +2,16 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Francesc Navarro - Frontend staff engineer</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="description" content="Francesc Navarro — a tiny 8-bit game where a chomper and some aliens race to eat my name." />
+    <title>Francesc Navarro</title>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <h1 class="sr-only">Francesc Navarro</h1>
+    <canvas id="game" aria-label="A pixel-art game: a chomper and alien saucers race to eat the name Francesc Navarro. Move with arrow keys, WASD or by dragging."></canvas>
+    <noscript><p style="color:#fcfcfc;font-family:monospace;text-align:center">FRANCESC NAVARRO</p></noscript>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
