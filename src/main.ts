@@ -334,14 +334,14 @@ interface Ghost {
   x: number; y: number; phase: number; cd: number; retch: number;
   face: keyof typeof GHOST_FACES; color: string; speed: number; reach: number; rest: [number, number];
 }
-const RETCH_TIME = 0.7; // green warning before the vomit, so players can dodge
+const RETCH_TIME = 1; // green warning before the vomit, so players can dodge
 const ghosts: Ghost[] = [
   // Grump: fastest chaser.
-  { x: 10, y: 120, phase: 0, cd: 3, retch: 0, face: 'grump', color: C.purple, speed: 22, reach: 80, rest: [3, 5] },
+  { x: 10, y: 120, phase: 0, cd: 3, retch: 0, face: 'grump', color: C.purple, speed: 14, reach: 60, rest: [6, 9] },
   // Cyclops: vomits most often.
-  { x: W - 22, y: 160, phase: 3, cd: 4, retch: 0, face: 'cyclops', color: C.white, speed: 14, reach: 90, rest: [1.8, 3] },
+  { x: W - 22, y: 160, phase: 3, cd: 4, retch: 0, face: 'cyclops', color: C.white, speed: 9, reach: 70, rest: [4, 6] },
   // Grinner: slow, long reach.
-  { x: W / 2, y: 200, phase: 5, cd: 5, retch: 0, face: 'grin', color: C.blue, speed: 10, reach: 120, rest: [3, 4.5] },
+  { x: W / 2, y: 200, phase: 5, cd: 5, retch: 0, face: 'grin', color: C.blue, speed: 6, reach: 90, rest: [6, 9] },
 ];
 let goo: Particle[] = [];
 let round = 1;
