@@ -934,7 +934,8 @@ function draw() {
 startRound();
 let last = performance.now();
 function frame(now: number) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  // rAF timestamps can predate `last`; a negative dt makes time < 0 and breaks frame indexing.
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now;
   update(dt);
   draw();
