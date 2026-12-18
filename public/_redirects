@@ -1,0 +1,6 @@
+# Weather agent data, proxied from the `weather-data` branch (refreshed 4x/day by
+# .github/workflows/weather-data.yml). Served from this domain because some AI web
+# readers can't fetch raw.githubusercontent.com. No site rebuild needed for updates.
+/weather    https://raw.githubusercontent.com/fnavarrodev/francescnavarro.com/weather-data/AGENT.md  200
+/weather/   https://raw.githubusercontent.com/fnavarrodev/francescnavarro.com/weather-data/AGENT.md  200
+/weather/*  https://raw.githubusercontent.com/fnavarrodev/francescnavarro.com/weather-data/:splat    200
