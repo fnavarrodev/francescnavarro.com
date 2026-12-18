@@ -1,0 +1,13 @@
+# Francesc Navarro
+
+> Frontend staff engineer at Innovamat, specialising in React, TypeScript and React Query.
+
+Francesc builds fast, user-friendly web experiences. He also mentors teammates, maintains monorepos and deployment pipelines with Terraform and AWS, and cares about clean code and solid architecture.
+
+francescnavarro.com is a tiny 8-bit browser game: a chomper races alien saucers to eat the pixels of the name "FRANCESC NAVARRO", while ghosts vomit radioactive goo and corn balls give 40 seconds of invincibility. Controls: arrow keys, WASD or drag.
+
+## Profiles
+
+- [GitHub](https://github.com/fnavarrodev)
+- [LinkedIn](https://www.linkedin.com/in/fnavarrodeveloper/)
+- [Bluesky](https://bsky.app/profile/fnavarrodev.bsky.social)

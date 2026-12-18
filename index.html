@@ -2,16 +2,112 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Francesc Navarro - Frontend staff engineer</title>
+    <meta name="description" content="Francesc Navarro, frontend staff engineer at Innovamat specialising in React and TypeScript. Play a tiny 8-bit game where aliens race to eat my name." />
+    <meta name="author" content="Francesc Navarro" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://francescnavarro.com/" />
     <meta name="theme-color" content="#000000" />
-    <meta name="description" content="Francesc Navarro — a tiny 8-bit game where a chomper and some aliens race to eat my name." />
-    <title>Francesc Navarro</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- Open Graph (Facebook, LinkedIn, WhatsApp, Slack...) -->
+    <meta property="og:type" content="profile" />
+    <meta property="og:site_name" content="Francesc Navarro" />
+    <meta property="og:url" content="https://francescnavarro.com/" />
+    <meta property="og:title" content="Francesc Navarro - Frontend staff engineer" />
+    <meta property="og:description" content="Frontend staff engineer specialising in React and TypeScript. Play a tiny 8-bit game where a chomper and aliens race to eat my name." />
+    <meta property="og:image" content="https://francescnavarro.com/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Pixel-art game with the name FRANCESC NAVARRO in rainbow pixels, alien saucers and ghosts" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="profile:first_name" content="Francesc" />
+    <meta property="profile:last_name" content="Navarro" />
+    <meta property="profile:username" content="fnavarrodev" />
+
+    <!-- Twitter / X, Bluesky -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Francesc Navarro - Frontend staff engineer" />
+    <meta name="twitter:description" content="Frontend staff engineer specialising in React and TypeScript. Play a tiny 8-bit game where a chomper and aliens race to eat my name." />
+    <meta name="twitter:image" content="https://francescnavarro.com/og-image.png" />
+    <meta name="twitter:image:alt" content="Pixel-art game with the name FRANCESC NAVARRO in rainbow pixels, alien saucers and ghosts" />
+
+    <!-- Profiles (also verifies the site on Mastodon-style rel=me checks) -->
+    <link rel="me" href="https://github.com/fnavarrodev" />
+    <link rel="me" href="https://www.linkedin.com/in/fnavarrodeveloper/" />
+    <link rel="me" href="https://bsky.app/profile/fnavarrodev.bsky.social" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Person",
+            "@id": "https://francescnavarro.com/#person",
+            "name": "Francesc Navarro",
+            "givenName": "Francesc",
+            "familyName": "Navarro",
+            "url": "https://francescnavarro.com/",
+            "image": "https://francescnavarro.com/francesc-navarro.png",
+            "jobTitle": "Frontend Staff Engineer",
+            "worksFor": { "@type": "Organization", "name": "Innovamat" },
+            "knowsAbout": ["Frontend development", "React", "TypeScript", "React Query", "Web performance", "Monorepos", "Terraform", "AWS", "Mentoring"],
+            "sameAs": [
+              "https://github.com/fnavarrodev",
+              "https://www.linkedin.com/in/fnavarrodeveloper/",
+              "https://bsky.app/profile/fnavarrodev.bsky.social"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://francescnavarro.com/#website",
+            "url": "https://francescnavarro.com/",
+            "name": "Francesc Navarro",
+            "description": "Personal site of Francesc Navarro, frontend staff engineer: a tiny 8-bit browser game.",
+            "inLanguage": "en",
+            "author": { "@id": "https://francescnavarro.com/#person" }
+          },
+          {
+            "@type": "VideoGame",
+            "name": "Eat the Name",
+            "url": "https://francescnavarro.com/",
+            "description": "A tiny 8-bit browser game: a chomper races alien saucers to eat the pixels of the name Francesc Navarro, while ghosts vomit radioactive goo.",
+            "genre": "Arcade",
+            "gamePlatform": "Web browser",
+            "playMode": "SinglePlayer",
+            "applicationCategory": "Game",
+            "operatingSystem": "Any",
+            "author": { "@id": "https://francescnavarro.com/#person" }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
-    <h1 class="sr-only">Francesc Navarro</h1>
+    <!-- Text version of the page for screen readers, search engines and LLMs. -->
+    <main class="sr-only">
+      <h1>Francesc Navarro - Frontend staff engineer</h1>
+      <p>
+        Frontend developer and staff engineer at Innovamat. I turn complex problems into fast, user-friendly web
+        experiences with React, TypeScript and React Query. I also mentor teammates, maintain monorepos and deployment
+        pipelines with Terraform and AWS, and care about clean code and solid architecture.
+      </p>
+      <p>
+        This site is a tiny 8-bit game: steer the chomper with the arrow keys, WASD or by dragging, and eat the pixels of
+        my name before the alien saucers shoot them. Avoid the ghosts' radioactive goo, or grab a corn ball for 40
+        seconds of invincibility.
+      </p>
+      <ul>
+        <li><a href="https://github.com/fnavarrodev" rel="me">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/fnavarrodeveloper/" rel="me">LinkedIn</a></li>
+        <li><a href="https://bsky.app/profile/fnavarrodev.bsky.social" rel="me">Bluesky</a></li>
+      </ul>
+    </main>
     <canvas id="game" aria-label="A pixel-art game: a chomper and alien saucers race to eat the name Francesc Navarro. Move with arrow keys, WASD or by dragging."></canvas>
-    <noscript><p style="color:#fcfcfc;font-family:monospace;text-align:center">FRANCESC NAVARRO</p></noscript>
+    <noscript><p style="color:#fcfcfc;font-family:monospace;text-align:center">FRANCESC NAVARRO - FRONTEND STAFF ENGINEER</p></noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
