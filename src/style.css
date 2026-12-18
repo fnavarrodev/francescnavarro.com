@@ -29,3 +29,37 @@ canvas {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Pixel badge links, fixed on the right edge. */
+.social {
+  position: fixed;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 1;
+}
+
+.social a {
+  display: block;
+  line-height: 0;
+}
+
+.social img {
+  width: clamp(30px, 4vmin, 45px);
+  height: auto;
+  image-rendering: pixelated;
+  transition: transform 0.1s steps(2);
+}
+
+.social a:hover img,
+.social a:focus-visible img {
+  transform: translateX(-3px);
+}
+
+.social a:focus-visible {
+  outline: 2px solid #f8b800;
+  outline-offset: 3px;
+}
