@@ -1,0 +1,49 @@
+{
+  "forecast_days": 16,
+  "locations": [
+    {
+      "id": "barcelona",
+      "name": "Barcelona (41.5N 2E, same point as Wetterzentrale)",
+      "lat": 41.5,
+      "lon": 2.0
+    }
+  ],
+  "ensemble_models": [
+    "ncep_gefs_seamless",
+    "ecmwf_ifs025_ensemble"
+  ],
+  "deterministic_models": [
+    "gfs_seamless",
+    "ecmwf_ifs025"
+  ],
+  "thresholds": {
+    "t850_cold_c": -3.0,
+    "t850_snow_c": -5.0,
+    "precip_wet_mm_day": 1.0,
+    "watch_min_member_fraction": 0.2,
+    "alert_min_member_fraction": 0.5
+  },
+  "synoptic": {
+    "bbox": {
+      "north": 72,
+      "south": 25,
+      "west": -40,
+      "east": 40
+    },
+    "steps_hours": [
+      0,
+      24,
+      48,
+      72,
+      96,
+      120,
+      144,
+      168,
+      192,
+      216,
+      240
+    ],
+    "write_grid": false,
+    "grid_downsample_deg": 2.5
+  }
+}
