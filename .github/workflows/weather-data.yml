@@ -64,9 +64,11 @@ jobs:
           # keep ~30 days of point forecasts
           ls archive/*.json | sort | head -n -120 | xargs -r rm --
           # web readers can't list folders: publish an index of the archive
-          (cd archive && ls *.json | grep -v '^index.json$' | sort -r | python3 -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))' > index.json)
-          # agent instructions live next to the data (served at francescnavarro.com/weather/)
-          cp ../weather-agent/AGENT.md AGENT.md
+          # (full URLs: LLM web readers only open URLs they have seen verbatim)
+          (cd archive && ls *.json | grep -v '^index.json$' | sort -r | python3 -c 'import json,sys; print(json.dumps(["https://francescnavarro.com/weather/archive/"+l.strip() for l in sys.stdin if l.strip()]))' > index.json)
+          # agent instructions + current data embedded, served at francescnavarro.com/weather/
+          python3 ../weather-agent/build_agent_doc.py --agent ../weather-agent/AGENT.md --data . --base https://francescnavarro.com/weather/ > AGENT.md.new
+          mv AGENT.md.new AGENT.md
           cat > README.md <<'MD'
           # weather-data (auto-generated, do not edit)
           Written by `.github/workflows/weather-data.yml` on master. Start with `AGENT.md`.
