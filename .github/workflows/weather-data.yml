@@ -63,10 +63,14 @@ jobs:
           cp latest.json "archive/$(date -u +%Y-%m-%dT%H%MZ).json"
           # keep ~30 days of point forecasts
           ls archive/*.json | sort | head -n -120 | xargs -r rm --
+          # web readers can't list folders: publish an index of the archive
+          (cd archive && ls *.json | grep -v '^index.json$' | sort -r | python3 -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))' > index.json)
+          # agent instructions live next to the data (served at francescnavarro.com/weather/)
+          cp ../weather-agent/AGENT.md AGENT.md
           cat > README.md <<'MD'
           # weather-data (auto-generated, do not edit)
-          Written by `.github/workflows/weather-data.yml` on master. Read `latest.json` first,
-          then `synoptic.json` and `maps/overview.png`. See `weather-agent/AGENT.md` on master.
+          Written by `.github/workflows/weather-data.yml` on master. Start with `AGENT.md`.
+          Also served at https://francescnavarro.com/weather/ (Netlify proxy).
           Data: Open-Meteo.com and ECMWF open data, CC BY 4.0.
           MD
           git config user.name "github-actions[bot]"

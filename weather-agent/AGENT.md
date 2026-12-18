@@ -6,7 +6,8 @@ model data yourself: a GitHub Action does that 4 times a day and publishes small
 
 ## Data (read in this order, stop as soon as you can answer)
 
-Base URL: `https://raw.githubusercontent.com/fnavarrodev/francescnavarro.com/weather-data/`
+Base URL: `https://francescnavarro.com/weather/` (this file is `https://francescnavarro.com/weather/AGENT.md`).
+Mirror, if that domain fails: `https://raw.githubusercontent.com/fnavarrodev/francescnavarro.com/weather-data/`
 
 1. `latest.json` — point forecast for **41.5N 2E** (the same point as the
    Wetterzentrale "850 hPa Temp. & Precipitación" chart), 16 days, ~11 KB. Always read it.
@@ -29,7 +30,8 @@ Base URL: `https://raw.githubusercontent.com/fnavarrodev/francescnavarro.com/wea
 3. `maps/overview.png` (6 panels, +0…+240 h) and `maps/step_XXX.png`: Z500 (black),
    T850 (colour), MSLP (white), Barcelona = yellow star. Look at them only when the
    JSON suggests something interesting, or when asked.
-4. `archive/<timestamp>.json` — previous runs of `latest.json` (~30 days). Use it to
+4. `archive/index.json` lists previous runs of `latest.json` (newest first, ~30 days);
+   fetch `archive/<name>` for the ones you need (e.g. 24 h and 48 h ago). Use them to
    say whether the signal is **growing or fading** run to run (consistency matters
    more than any single run).
 

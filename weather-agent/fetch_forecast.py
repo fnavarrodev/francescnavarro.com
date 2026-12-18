@@ -136,6 +136,8 @@ def daily_reduce(times: list[str], arr: list, how: str) -> dict[str, float]:
             buckets[t[:10]].append(x)
     out = {}
     for day, xs in buckets.items():
+        if how == "sum":
+            xs = [max(x, 0.0) for x in xs]  # interpolation can yield tiny negative precip
         if how == "min":
             out[day] = min(xs)
         elif how == "max":
