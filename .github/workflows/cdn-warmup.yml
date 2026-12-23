@@ -12,7 +12,7 @@ permissions: {}
 
 concurrency:
   group: cdn-warmup
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   warmup:
@@ -30,9 +30,9 @@ jobs:
             curl -s --max-time 15 -A "tib-warmup/1.0" -o /dev/null -D - "$SITE/robots.txt" | tr -d '\r' | grep -i '^x-ce:' || echo "no answer"
           done | sort | uniq -c | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Wait until 15:40 in Barcelona
+      - name: Wait until 15:32 in Barcelona
         run: |
-          left=$(( $(date -d "2026-12-23T14:40:00Z" +%s) - $(date +%s) ))
+          left=$(( $(date -d "2026-12-23T14:32:00Z" +%s) - $(date +%s) ))
           if [ "$left" -gt 0 ]; then echo "Waiting $left s"; sleep "$left"; fi
 
       - name: Warm up
