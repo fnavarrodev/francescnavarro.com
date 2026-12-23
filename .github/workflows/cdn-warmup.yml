@@ -30,10 +30,14 @@ jobs:
             curl -s --max-time 15 -A "tib-warmup/1.0" -o /dev/null -D - "$SITE/robots.txt" | tr -d '\r' | grep -i '^x-ce:' || echo "no answer"
           done | sort | uniq -c | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Wait until 15:32 in Barcelona
+      - name: Check what the server answers
+        shell: bash
         run: |
-          left=$(( $(date -d "2026-12-23T14:32:00Z" +%s) - $(date +%s) ))
-          if [ "$left" -gt 0 ]; then echo "Waiting $left s"; sleep "$left"; fi
+          for path in /post-sitemap.xml /page-sitemap.xml /team/ /ai.html /robots.txt; do
+            curl -s --max-time 20 -A "tib-warmup/1.0" -o body -D head -w "%{http_code} %{size_download}b %{time_total}s $path " "$SITE$path" || echo -n "curl exit $? "
+            tr -d '\r' < head | grep -iE '^(server|x-ce|x-proxy-cache|content-type|sg-captcha|retry-after|location):' | tr '\n' ' '
+            echo; [ "$(head -c 5 body)" = "<?xml" ] || head -c 200 body | tr '\n' ' '; echo
+          done
 
       - name: Warm up
         shell: bash
