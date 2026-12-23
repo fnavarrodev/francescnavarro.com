@@ -1,23 +1,26 @@
-# Opens every page in the sitemaps once per browser type, so the CDN location
-# that GitHub's runner reaches keeps a copy. Runs only when this file is pushed
-# to the branch below. Safe to delete.
+# Every day around noon in Barcelona, opens every page in the sitemaps of
+# therapyinbarcelona.com once per browser type, so ready-made copies exist on
+# the host's server and on the CDN locations GitHub's runner reaches.
+# The runner's location varies, so the CDN part is best effort.
 name: CDN warmup
 
 on:
-  push:
-    branches: ["claude/beautiful-cray-wl7r91"]
-    paths: [".github/workflows/cdn-warmup.yml"]
+  schedule:
+    # UTC: 12:03 in Barcelona in winter, 13:03 in summer. Off the hour because
+    # GitHub delays :00 jobs.
+    - cron: "3 11 * * *"
+  workflow_dispatch:
 
 permissions: {}
 
 concurrency:
   group: cdn-warmup
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   warmup:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 40
     env:
       SITE: https://www.therapyinbarcelona.com
       SITEMAPS: page e-landing-page therapists post
@@ -30,21 +33,18 @@ jobs:
             curl -s --max-time 15 -A "tib-warmup/1.0" -o /dev/null -D - "$SITE/robots.txt" | tr -d '\r' | grep -i '^x-ce:' || echo "no answer"
           done | sort | uniq -c | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Check what the server answers
-        shell: bash
-        run: |
-          for path in /post-sitemap.xml /page-sitemap.xml /team/ /ai.html /robots.txt; do
-            curl -s --max-time 20 -A "tib-warmup/1.0" -o body -D head -w "%{http_code} %{size_download}b %{time_total}s $path " "$SITE$path" || echo -n "curl exit $? "
-            tr -d '\r' < head | grep -iE '^(server|x-ce|x-proxy-cache|content-type|sg-captcha|retry-after|location):' | tr '\n' ' '
-            echo; [ "$(head -c 5 body)" = "<?xml" ] || head -c 200 body | tr '\n' ' '; echo
-          done
-
       - name: Warm up
         shell: bash
         run: |
           UA="tib-warmup/1.0"
           for s in $SITEMAPS; do
-            curl -s --max-time 30 -A "$UA" "$SITE/$s-sitemap.xml" | grep -o '<loc>[^<]*' | sed 's/<loc>//' || true
+            # Try each sitemap up to 3 times: the host sometimes refuses a request.
+            for try in 1 2 3; do
+              curl -s --max-time 30 -A "$UA" "$SITE/$s-sitemap.xml" | grep -o '<loc>[^<]*' | sed 's/<loc>//' > part.txt || true
+              [ -s part.txt ] && break
+              echo "No pages from $s-sitemap.xml (try $try)" >&2; sleep 10
+            done
+            cat part.txt
           done | sort -u > all.txt
           head -n "$LIMIT" all.txt > urls.txt
           echo "Pages found: $(wc -l < urls.txt)"
