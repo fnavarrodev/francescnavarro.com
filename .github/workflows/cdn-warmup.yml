@@ -1,0 +1,81 @@
+# Opens every page in the sitemaps once per browser type, so the CDN location
+# that GitHub's runner reaches keeps a copy. Runs only when this file is pushed
+# to the branch below. Safe to delete.
+name: CDN warmup
+
+on:
+  push:
+    branches: ["claude/beautiful-cray-wl7r91"]
+    paths: [".github/workflows/cdn-warmup.yml"]
+
+permissions: {}
+
+concurrency:
+  group: cdn-warmup
+  cancel-in-progress: false
+
+jobs:
+  warmup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      SITE: https://www.therapyinbarcelona.com
+      SITEMAPS: page e-landing-page therapists post
+      LIMIT: "5000"
+    steps:
+      - name: Show CDN location
+        shell: bash
+        run: |
+          for i in 1 2 3 4 5 6; do
+            curl -s --max-time 15 -A "tib-warmup/1.0" -o /dev/null -D - "$SITE/robots.txt" | tr -d '\r' | grep -i '^x-ce:' || echo "no answer"
+          done | sort | uniq -c | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Wait until 15:40 in Barcelona
+        run: |
+          left=$(( $(date -d "2026-12-23T14:40:00Z" +%s) - $(date +%s) ))
+          if [ "$left" -gt 0 ]; then echo "Waiting $left s"; sleep "$left"; fi
+
+      - name: Warm up
+        shell: bash
+        run: |
+          UA="tib-warmup/1.0"
+          for s in $SITEMAPS; do
+            curl -s --max-time 30 -A "$UA" "$SITE/$s-sitemap.xml" | grep -o '<loc>[^<]*' | sed 's/<loc>//' || true
+          done | sort -u > all.txt
+          head -n "$LIMIT" all.txt > urls.txt
+          echo "Pages found: $(wc -l < urls.txt)"
+          [ -s urls.txt ] || { echo "No pages found in the sitemaps"; exit 1; }
+
+          # One request at a time per browser type; stops after 5 errors in a row.
+          warm() {
+            local name=$1 enc=$2 row=0 out
+            while read -r u; do
+              out=$(curl -s --max-time 30 -A "$UA" -H "Accept-Encoding: $enc" -o /dev/null -D "$name.h" \
+                -w '%{http_code} %{time_appconnect} %{time_starttransfer}' "$u" < /dev/null) || true
+              echo "$name ${out:-000 0 0} $(tr -d '\r' < "$name.h" | awk 'tolower($1)=="x-proxy-cache:"{c=$2} tolower($1)=="x-ce:"{x=$2} END{sub(/-[^-]*$/,"",x); print (c?c:"-"),(x?x:"-")}') $u" >> "$name.log"
+              : > "$name.h"
+              case "$out" in 200*|30*|404*) row=0 ;; *) row=$((row+1)) ;; esac
+              if [ "$row" -ge 5 ]; then echo "$name STOPPED after 5 errors in a row: $out $u" | tee "$name.stop"; return 0; fi
+              sleep 0.1
+            done < urls.txt
+          }
+          start=$(date +%s)
+          : > chrome.h; : > safari.h
+          warm chrome "gzip, deflate, br, zstd" &
+          warm safari "gzip, deflate, br" &
+          wait
+          {
+            echo "Finished in $(( $(date +%s) - start )) s"
+            echo "== status codes";  awk '{print $1,$2}' chrome.log safari.log | sort | uniq -c
+            echo "== CDN location and cache"; awk '{print $6,$5}' chrome.log safari.log | sort | uniq -c
+            echo "== response after connecting"
+            awk '$2==200{print $5, $4-$3}' chrome.log safari.log | sort -k1,1 -k2,2n | awk '{a[$1]=a[$1]" "$2; n[$1]++} END{for(k in n){split(a[k],v," "); printf "%s median %.2fs, slowest %.2fs\n",k,v[int((n[k]+1)/2)],v[n[k]]}}'
+            echo "== connections over 1 s"; cat chrome.log safari.log | awk '$3>1{n++} END{print n+0, "of", NR}'
+            echo "== re-check of 30 pages (Chrome type)"
+            awk 'NR%29==5' urls.txt | head -30 | while read -r u; do
+              curl -s --max-time 30 -A "$UA" -H "Accept-Encoding: gzip, deflate, br, zstd" -o /dev/null -D - "$u" < /dev/null | tr -d '\r' | awk 'tolower($1)=="x-proxy-cache:"{print $2}' || true
+            done | sort | uniq -c
+            cat ./*.stop 2>/dev/null || true
+          } | tee result.txt
+          { echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ! ls ./*.stop > /dev/null 2>&1
