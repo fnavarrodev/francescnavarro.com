@@ -13,6 +13,15 @@
     // on the first deploy.
     { "binding": "OAUTH_KV" }
   ],
+  // Rate limits (namespace_id: any number unique within your Cloudflare account).
+  "ratelimits": [
+    // Sign-in pages and app registration: 20 per minute per IP.
+    { "name": "AUTH_LIMITER", "namespace_id": "41001", "simple": { "limit": 20, "period": 60 } },
+    // App registration from everyone together: 10 per minute (each one writes to KV).
+    { "name": "REGISTER_LIMITER", "namespace_id": "41002", "simple": { "limit": 10, "period": 60 }, "scope": "global" },
+    // Token refresh and tool calls: 300 per minute per IP.
+    { "name": "API_LIMITER", "namespace_id": "41003", "simple": { "limit": 300, "period": 60 } }
+  ],
   "observability": { "enabled": true }
   // Secrets (set with `npx wrangler secret put NAME`, never committed):
   //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, ALLOWED_EMAILS

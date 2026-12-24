@@ -25,12 +25,33 @@ the desktop and mobile apps, and Claude Code.
 What it doesn't do (unlike Supermetrics): other sources (ads, social…), saved dashboards,
 writing to Google Sheets, or anything that changes your Google data.
 
-## How sign-in works
+## How sign-in works, and what keeps it safe
 
 Claude ⇄ this Worker (OAuth 2.1, via `@cloudflare/workers-oauth-provider`) ⇄ Google
-(OAuth with scopes `analytics.readonly` and `webmasters.readonly`). Only Google accounts
-listed in `ALLOWED_EMAILS` are let in; anyone else gets "Not allowed". Google's tokens
-are stored encrypted in Workers KV and refreshed automatically.
+(OAuth with scopes `analytics.readonly` and `webmasters.readonly`).
+
+The code and the URL are public; the protection doesn't rely on hiding them:
+
+- **No secrets in the repo.** Google client ID/secret and the allow list are Worker secrets.
+- **Every tool call needs a token**, issued only after a Google sign-in.
+- **Only allowed Google accounts** (`ALLOWED_EMAILS`):
+  - `@therapyinbarcelona.com` lets in every account of that Google Workspace. Google's
+    `hd` claim must match, so a personal Google account that uses such an address is refused.
+  - `name@gmail.com` lets in one account. Mix both, comma-separated. Empty = nobody.
+- **Only Claude can connect.** Tokens are only ever sent to `https://claude.ai`,
+  `https://claude.com`, or `localhost` (Claude Code). Any other app is refused at
+  registration and at sign-in, which blocks phishing with a look-alike app.
+- **Rate limits** (`wrangler.jsonc`): sign-in pages 20/min per IP, app registration
+  10/min in total, tokens and tool calls 300/min per IP. Over the limit: HTTP 429.
+- **Read-only Google access**, and tokens are stored hashed or encrypted in KV.
+
+Each person sees only the GA properties and Search Console sites their own Google
+account can see.
+
+The server can't tell which Claude subscription a request comes from. Your Claude
+organization is enforced by your Google Workspace instead: only your team's Google
+accounts get in. On a Claude Team or Enterprise plan, an owner can add the connector once
+for everyone; each person then clicks Connect and signs in with their own Google account.
 
 ## Setup (once, ~20 minutes)
 
@@ -69,7 +90,7 @@ secret**, add:
 | `CLOUDFLARE_ACCOUNT_ID` | account ID from 1.2 |
 | `GOOGLE_CLIENT_ID` | from 2.4 |
 | `GOOGLE_CLIENT_SECRET` | from 2.4 |
-| `ANALYTICS_MCP_ALLOWED_EMAILS` | the Google account(s) that may connect, comma-separated |
+| `ANALYTICS_MCP_ALLOWED_EMAILS` | who may connect, e.g. `@therapyinbarcelona.com` (see above) |
 
 Then **Actions → Analytics MCP deploy → Run workflow**. It also runs on every push to
 `master` that changes this folder. The first run creates the KV namespace by itself.

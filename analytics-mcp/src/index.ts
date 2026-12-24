@@ -2,8 +2,10 @@
 //
 // Claude (claude.ai, Desktop, mobile, Claude Code) connects to https://<worker>/mcp as a
 // custom connector. The OAuth library makes this Worker an OAuth 2.1 server for Claude;
-// its /authorize page shows a consent page, then sends you to Google to sign in. Only
-// Google accounts listed in ALLOWED_EMAILS are let through.
+// its /authorize page shows a consent page, then sends you to Google to sign in.
+//
+// Safety: only Claude's own sign-in addresses are accepted (ALLOWED_REDIRECT_HOSTS), only
+// Google accounts matching ALLOWED_EMAILS get in, and every route is rate limited.
 
 import OAuthProvider, {
   AuthorizationError,
@@ -24,14 +26,25 @@ import {
   type Props,
 } from './google';
 import { registerTools } from './tools';
+import { allowed, redirectAllowed } from './access';
 
 export interface Env {
   OAUTH_KV: KVNamespace;
   OAUTH_PROVIDER: OAuthHelpers;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
-  /** Comma-separated Google accounts allowed to connect. Empty = nobody. */
+  /**
+   * Comma-separated. `name@example.com` allows one account; `@example.com` allows every
+   * account of that Google Workspace domain (checked with Google's `hd` claim, so a
+   * personal Google account that merely uses such an address is refused). Empty = nobody.
+   */
   ALLOWED_EMAILS: string;
+  /** Per IP: /authorize, /callback, /register. */
+  AUTH_LIMITER: RateLimit;
+  /** All IPs together: /register, which writes to KV. */
+  REGISTER_LIMITER: RateLimit;
+  /** Per IP: /token and /mcp. */
+  API_LIMITER: RateLimit;
   /** Optional: public origin, e.g. https://analytics-mcp.example.workers.dev */
   PUBLIC_URL?: string;
 }
@@ -67,14 +80,6 @@ ${d.redirectIsLoopback ? '<p class="warn"><strong>This sends access to an app on
   );
 }
 
-function allowed(env: Env, email: string): boolean {
-  const list = (env.ALLOWED_EMAILS || '')
-    .split(',')
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-  return list.includes(email.toLowerCase());
-}
-
 // ---------- /authorize, /callback ----------
 
 const authHandler: ExportedHandler<Env> = {
@@ -85,6 +90,13 @@ const authHandler: ExportedHandler<Env> = {
     try {
       if (url.pathname === '/authorize' && req.method === 'GET') {
         const request = await oauth.parseAuthRequest(req);
+        if (!redirectAllowed(request.redirectUri)) {
+          return page(
+            'App not allowed',
+            `<p>This server only connects to Claude. The app asking for access would send it to <strong>${escape(request.redirectUri)}</strong>.</p>`,
+            403
+          );
+        }
         const details = await oauth.describeConsent(request);
         const consent = await oauth.beginConsent(request);
         return consentPage(details, consent.handle, consent.headers);
@@ -129,7 +141,7 @@ const authHandler: ExportedHandler<Env> = {
           clientSecret: env.GOOGLE_CLIENT_SECRET,
           redirectUri: callback,
         });
-        if (!g.emailVerified || !allowed(env, g.email)) {
+        if (!g.emailVerified || !allowed(env.ALLOWED_EMAILS, g.email, g.hostedDomain)) {
           return page(
             'Not allowed',
             `<p>The Google account <strong>${escape(g.email || 'unknown')}</strong> is not allowed to use this server.</p>
@@ -228,6 +240,13 @@ function getProvider(origin: string): OAuthProvider<Env> {
     tokenEndpoint: '/token',
     clientRegistrationEndpoint: '/register',
     clientIdMetadataDocumentEnabled: true,
+    // Refuse registrations that would send tokens anywhere but Claude (also saves KV writes).
+    clientRegistrationCallback: ({ clientMetadata }) => {
+      const uris = clientMetadata.redirect_uris;
+      if (!Array.isArray(uris) || !uris.length || !uris.every((u) => typeof u === 'string' && redirectAllowed(u))) {
+        return { code: 'invalid_redirect_uri', description: 'This server only accepts Claude as a client', status: 400 };
+      }
+    },
     scopesSupported: ['analytics', 'offline_access'],
     requiredScopes: ['analytics'],
     resourceMetadata: { resource: `${origin}/mcp`, authorization_servers: [origin] },
@@ -263,8 +282,30 @@ function getProvider(origin: string): OAuthProvider<Env> {
   }));
 }
 
+/** 429 if the caller is over its limit, else undefined. */
+async function rateLimit(req: Request, env: Env): Promise<Response | undefined> {
+  const path = new URL(req.url).pathname;
+  const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
+  const checks: [RateLimit, string][] = [];
+  if (path === '/authorize' || path === '/callback' || path === '/register') checks.push([env.AUTH_LIMITER, ip]);
+  if (path === '/register') checks.push([env.REGISTER_LIMITER, 'all']);
+  if (path === '/token' || path.startsWith('/mcp')) checks.push([env.API_LIMITER, ip]);
+  for (const [limiter, key] of checks) {
+    if (!limiter) continue; // binding missing (e.g. an old local config): don't lock yourself out
+    const { success } = await limiter.limit({ key });
+    if (!success) {
+      return new Response('Too many requests, try again in a minute.\n', {
+        status: 429,
+        headers: { 'Retry-After': '60', 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    }
+  }
+}
+
 export default {
-  fetch(req: Request, env: Env, ctx: ExecutionContext) {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext) {
+    const limited = await rateLimit(req, env);
+    if (limited) return limited;
     const origin = (env.PUBLIC_URL || new URL(req.url).origin).replace(/\/$/, '');
     return getProvider(origin).fetch(req, env, ctx);
   },

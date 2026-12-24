@@ -73,7 +73,12 @@ export async function exchangeCode(opts: {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
-}): Promise<{ email: string; emailVerified: boolean; accessToken: string; refreshToken?: string; expiresAt: number }> {
+}): Promise<{
+  email: string;
+  emailVerified: boolean;
+  /** Google Workspace domain that manages the account (`hd` claim); absent for gmail.com. */
+  hostedDomain?: string;
+  accessToken: string; refreshToken?: string; expiresAt: number }> {
   const t = await tokenRequest({
     grant_type: 'authorization_code',
     code: opts.code,
@@ -91,10 +96,11 @@ export async function exchangeCode(opts: {
     new TextDecoder().decode(
       Uint8Array.from(atob(t.id_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
     )
-  ) as { email?: string; email_verified?: boolean };
+  ) as { email?: string; email_verified?: boolean; hd?: string };
   return {
     email: (payload.email || '').toLowerCase(),
     emailVerified: payload.email_verified === true,
+    hostedDomain: payload.hd?.toLowerCase(),
     accessToken: t.access_token,
     refreshToken: t.refresh_token,
     expiresAt: Date.now() + (t.expires_in ?? 3600) * 1000,
