@@ -72,7 +72,7 @@ secret**, add:
 | `ANALYTICS_MCP_ALLOWED_EMAILS` | the Google account(s) that may connect, comma-separated |
 
 Then **Actions → Analytics MCP deploy → Run workflow**. It also runs on every push to
-`main` that changes this folder. The first run creates the KV namespace by itself.
+`master` that changes this folder. The first run creates the KV namespace by itself.
 
 Check it: `https://analytics-mcp.<your-subdomain>.workers.dev/` answers with one line of
 text.

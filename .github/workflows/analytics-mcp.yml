@@ -8,7 +8,7 @@ name: Analytics MCP deploy
 
 on:
   push:
-    branches: [main]
+    branches: [master]
     paths: ["analytics-mcp/**", ".github/workflows/analytics-mcp.yml"]
   workflow_dispatch:
 
