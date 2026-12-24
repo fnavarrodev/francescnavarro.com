@@ -30,8 +30,10 @@ TZ = "Europe/Madrid"
 # Variables we want. Not every model provides every variable; missing ones come
 # back as null arrays (or the model rejects them), and we just skip them.
 # Same view as the Wetterzentrale "850 hPa Temp. & Precipitación" ensemble chart.
-ENSEMBLE_VARS = ["temperature_850hPa", "precipitation"]
-DETERMINISTIC_VARS = ["temperature_850hPa", "precipitation"]
+# Plus the model's own snowfall (Wetterzentrale "Nevadas"), which can show snow
+# before the T850 <= -5 °C rule of thumb does.
+ENSEMBLE_VARS = ["temperature_850hPa", "precipitation", "snowfall"]
+DETERMINISTIC_VARS = ["temperature_850hPa", "precipitation", "snowfall"]
 
 USER_AGENT = "weather-agent/1.0 (personal, non-commercial)"
 
@@ -154,6 +156,7 @@ DAILY_RULES = [
     ("temperature_850hPa", "min", "t850_min_c"),
     ("temperature_850hPa", "mean", "t850_mean_c"),
     ("precipitation", "sum", "precip_mm"),
+    ("snowfall", "sum", "snowfall_cm"),
 ]
 
 
@@ -177,6 +180,18 @@ def ensemble_daily(resp: dict, th: dict) -> dict:
             if not md:
                 continue
             vals = [m.get(day) for m in md]
+            if label == "snowfall_cm":
+                # Compact: written only on days when some member snows.
+                v = [x for x in vals if x is not None]
+                if v and max(v) >= th["snow_trace_cm"]:
+                    row["snow"] = {
+                        "members_ge_trace": sum(1 for x in v if x >= th["snow_trace_cm"]),
+                        "members_ge_1cm": sum(1 for x in v if x >= 1.0),
+                        "p_ge_trace": round(sum(1 for x in v if x >= th["snow_trace_cm"]) / len(v), 2),
+                        "mean_cm": round(sum(v) / len(v), 2),
+                        "max_cm": round(max(v), 1),
+                    }
+                continue
             summ = summarize(vals, 1)
             if summ:
                 row[label] = summ
@@ -197,7 +212,17 @@ def ensemble_daily(resp: dict, th: dict) -> dict:
                 hits = sum(1 for a, b in pairs if a <= th["t850_snow_c"] and b >= th["precip_wet_mm_day"])
                 row["p_cold_and_wet"] = round(hits / len(pairs), 2)
         out_days.append(row)
-    return {"members": n_members, "daily": out_days}
+    out = {"members": n_members, "daily": out_days}
+    # Whole-forecast snow totals per member: "how many members snow at all?"
+    snow = per_label.get("snowfall_cm")
+    if snow:
+        totals = [sum(m.values()) for m in snow]
+        out["snow_total_forecast"] = {
+            "members_ge_trace": sum(1 for x in totals if x >= th["snow_trace_cm"]),
+            "members_ge_1cm": sum(1 for x in totals if x >= 1.0),
+            "max_cm": round(max(totals), 1) if totals else 0.0,
+        }
+    return out
 
 
 def deterministic_daily(resp: dict) -> list[dict]:
@@ -214,6 +239,8 @@ def deterministic_daily(resp: dict) -> list[dict]:
         row = {"date": day}
         for label, d in reduced.items():
             if day in d:
+                if label == "snowfall_cm" and d[day] < 0.05:
+                    continue  # only written on snowy days, like the ensembles
                 row[label] = round(d[day], 1)
         rows.append(row)
     return rows
@@ -242,6 +269,20 @@ def assess(loc_out: dict, th: dict) -> dict:
             elif p_cold >= th["watch_min_member_fraction"] or (mean850 is not None and mean850 <= th["t850_cold_c"]):
                 level = max(level, 1)
                 reasons.append(f"{model} {d['date']}: {int(p_cold*100)}% members T850<={th['t850_snow_c']}°C, mean T850 min {mean850}°C")
+            snow = d.get("snow")
+            if snow:
+                n1 = snow["members_ge_1cm"] / max(ens.get("members") or 1, 1)
+                if n1 >= th["alert_min_member_fraction"]:
+                    level = max(level, 2)
+                    reasons.append(f"{model} {d['date']}: {snow['members_ge_1cm']} members with >=1 cm of model snowfall")
+                elif snow["p_ge_trace"] >= th["snow_watch_member_fraction"] or snow["members_ge_1cm"] >= 2:
+                    level = max(level, 1)
+                    reasons.append(f"{model} {d['date']}: {snow['members_ge_trace']} members snow (max {snow['max_cm']} cm)")
+    for model, rows in loc_out.get("deterministic", {}).items():
+        for r in rows:
+            if (r.get("snowfall_cm") or 0) >= th["snow_det_watch_cm"]:
+                level = max(level, 1)
+                reasons.append(f"{model} (oper) {r['date']}: {r['snowfall_cm']} cm model snowfall")
     return {"level": LEVELS[level], "reasons": reasons[:12]}
 
 
@@ -270,6 +311,9 @@ def main() -> int:
             "p_cold_and_wet": "fraction of members with T850<=t850_snow_c AND precip>=precip_wet_mm_day the same day",
             "t850_mean_c": "per member, daily mean 850 hPa temperature; stats across members",
             "precip_mm": "per member, daily precipitation total; stats across members",
+            "snow": "only on days when >=1 member has >= snow_trace_cm of model snowfall (cm, snow depth equivalent): member counts, p_ge_trace, mean_cm, max_cm",
+            "snow_total_forecast": "per ensemble, members whose snowfall summed over the whole forecast reaches trace / 1 cm",
+            "deterministic.snowfall_cm": "operational run's daily model snowfall, only on snowy days",
         },
         "errors": [],
         "locations": {l["id"]: {"name": l["name"], "lat": l["lat"], "lon": l["lon"], "ensembles": {}, "deterministic": {}} for l in locs},
