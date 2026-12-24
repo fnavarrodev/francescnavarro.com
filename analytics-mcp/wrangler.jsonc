@@ -1,0 +1,19 @@
+// Cloudflare Worker: Google Analytics + Search Console MCP server for Claude.
+// Setup steps: see README.md in this folder.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "analytics-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // nodejs_compat: the MCP SDK uses a few Node built-ins.
+  // global_fetch_strictly_public: required to fetch client metadata documents (CIMD) safely.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "kv_namespaces": [
+    // Stores OAuth grants (tokens hashed, Google tokens encrypted). Created automatically
+    // on the first deploy.
+    { "binding": "OAUTH_KV" }
+  ],
+  "observability": { "enabled": true }
+  // Secrets (set with `npx wrangler secret put NAME`, never committed):
+  //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, ALLOWED_EMAILS
+}
