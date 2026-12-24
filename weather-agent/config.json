@@ -21,7 +21,10 @@
     "t850_snow_c": -5.0,
     "precip_wet_mm_day": 1.0,
     "watch_min_member_fraction": 0.2,
-    "alert_min_member_fraction": 0.5
+    "alert_min_member_fraction": 0.5,
+    "snow_trace_cm": 0.1,
+    "snow_watch_member_fraction": 0.1,
+    "snow_det_watch_cm": 1.0
   },
   "synoptic": {
     "bbox": {
