@@ -403,17 +403,18 @@ export function registerTools(server: McpServer, getToken: () => Promise<string>
         };
         if (a.filters?.length) body.dimensionFilterGroups = [{ groupType: 'and', filters: a.filters }];
         const r = await googleApi<{
-          rows?: { keys?: string[]; clicks: number; impressions: number; ctr: number; position: number }[];
+          // Discover and Google News report no position (and may omit others).
+          rows?: { keys?: string[]; clicks?: number; impressions?: number; ctr?: number; position?: number }[];
           responseAggregationType?: string;
         }>(await getToken(), `${GSC}/sites/${encodeURIComponent(site)}/searchAnalytics/query`, { body });
         const rows = (r.rows ?? []).map((x) => [
           ...(x.keys ?? []),
-          x.clicks,
-          x.impressions,
-          (x.ctr * 100).toFixed(2) + '%',
-          x.position.toFixed(1),
+          x.clicks ?? 0,
+          x.impressions ?? 0,
+          x.ctr == null ? '' : (x.ctr * 100).toFixed(2) + '%',
+          x.position == null ? '' : x.position.toFixed(1),
         ]);
-        const sum = (r.rows ?? []).reduce((s, x) => [s[0] + x.clicks, s[1] + x.impressions], [0, 0]);
+        const sum = (r.rows ?? []).reduce((s, x) => [s[0] + (x.clicks ?? 0), s[1] + (x.impressions ?? 0)], [0, 0]);
         return ok(
           table([...a.dimensions, 'clicks', 'impressions', 'ctr', 'position'], rows) +
             `\n\nrows: ${rows.length}${rows.length === a.row_limit ? ' (limit reached: raise row_limit or use start_row)' : ''}` +
