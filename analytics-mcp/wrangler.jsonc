@@ -11,7 +11,7 @@
   "kv_namespaces": [
     // Stores OAuth grants (tokens hashed, Google tokens encrypted). Created automatically
     // on the first deploy.
-    { "binding": "OAUTH_KV" }
+    { "binding": "OAUTH_KV", "id": "611a0012747f4d3ea90a8471fe07a6d6" }
   ],
   // Rate limits (namespace_id: any number unique within your Cloudflare account).
   "ratelimits": [
